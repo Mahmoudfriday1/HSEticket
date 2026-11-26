@@ -1,27 +1,60 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Copy, Check, Upload, Ticket, ExternalLink } from "lucide-react";
+import {
+  Download,
+  Copy,
+  Check,
+  Upload,
+  Ticket,
+  ExternalLink,
+  Phone,
+  FileCheck2,
+  Sparkles,
+} from "lucide-react";
 
-const LINKEDIN_POST = `A New Experience. A Safer Perspective.
+const EVENT_URL = "https://esme-seven.vercel.app/";
+const PAYMENT_NUMBER = "+20 10 90483172";
+const TEMPLATE_SRC = "/ticket.jpeg";
 
-I'm delighted to announce that I'll be attending the HSE Event, hosted by ESME Suez Student Chapter.
-Health, Safety, and Environment are not merely professional requirements; they are essential pillars of responsible engineering and sustainable development. Creating safer workplaces, protecting people, and minimizing environmental impact are responsibilities that every future engineer should understand and embrace.
+const LINKEDIN_POST = `Beyond Safety, Towards a Better Future!
 
-Through this event, I look forward to gaining valuable insights into HSE principles, exploring their real-world applications, and understanding how effective safety practices contribute to safer and more sustainable industrial environments.
-I'm expecting a rich learning experience filled with practical knowledge, meaningful discussions, and the opportunity to connect with like-minded individuals who share a commitment to professional growth and a safer future.
-Looking forward to an inspiring experience and new perspectives that extend beyond the event itself.
+Excited to share that I'll be attending SAFETYVERSE 2026, an HSE event organized by @ESME SU (Egyptian Society of Materials Engineers) – Suez University Student Chapter.
 
-📍 Idea Space – Suez University
+Looking forward to exploring the importance of Health, Safety & Environment in the industrial field, gaining practical insights, and learning how safety contributes to the future of engineering.
+
+Register now and join us to explore the experience!
+
+🔗 Registration link: ${EVENT_URL}
+
+📍 Faculty of Petroleum & Mining Engineering – Suez University
 📅 Monday, 7 December 2026
+
 See you there!
 
-#ESME_SUSC 
-#HSE 
-#HealthSafetyEnvironment
- #Engineering
- #ProfessionalDevelopment 
-#WE_CREATE_WE_LEAD`;
+#ESME_SUSC #SAFETYVERSE #HSE #WE_CREATE_WE_LEAD`;
 
-const TEMPLATE_SRC = "/ticket.jpeg";
+const PACKAGES = [
+  {
+    id: "free",
+    name: "Free Attendance",
+    price: 0,
+    priceLabel: "Free",
+    description: "Event access for all attendees.",
+  },
+  {
+    id: "meal",
+    name: "Attendance + Meal",
+    price: 65,
+    priceLabel: "65 EGP",
+    description: "Event access plus a meal during the event.",
+  },
+  {
+    id: "meal-cert",
+    name: "Attendance + Meal + Certificate",
+    price: 75,
+    priceLabel: "75 EGP",
+    description: "Event access, meal, and an attendance certificate.",
+  },
+];
 
 function drawRoundedRectPath(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
@@ -36,11 +69,23 @@ function drawRoundedRectPath(ctx, x, y, width, height, radius) {
 
 export default function App() {
   const canvasRef = useRef(null);
+
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [selectedPkgId, setSelectedPkgId] = useState("free");
+  const [receiptFileName, setReceiptFileName] = useState("");
+  const [receiptPreview, setReceiptPreview] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
   const [photoSrc, setPhotoSrc] = useState("");
   const [templateImg, setTemplateImg] = useState(null);
   const [userImg, setUserImg] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  const selectedPackage =
+    PACKAGES.find((pkg) => pkg.id === selectedPkgId) || PACKAGES[0];
+  const isPaidPackage = selectedPackage.price > 0;
 
   useEffect(() => {
     const img = new Image();
@@ -70,10 +115,10 @@ export default function App() {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, width, height);
 
-    // 1. رسم صورة التذكرة الأصلية كما هي
+    // 1. Original ticket template unchanged
     ctx.drawImage(templateImg, 0, 0, width, height);
 
-    // 2. رسم صورة المستخدم داخل المربع الأبيض ذي الزوايا الدائرية على اليمين[cite: 2]
+    // 2. User photo inside the rounded box on the right
     const boxX = width * 0.685;
     const boxY = height * 0.255;
     const boxW = width * (0.882 - 0.685);
@@ -104,7 +149,7 @@ export default function App() {
       ctx.restore();
     }
 
-    // 3. كتابة اسم المستخدم فقط أسفل HSE | EVENT وفوق المكان[cite: 2]
+    // 3. User name only below HSE | EVENT and above the location
     const cleanName = fullName.trim();
     if (cleanName) {
       const nameX = width * 0.045;
@@ -112,16 +157,16 @@ export default function App() {
       const maxNameWidth = width * 0.56;
 
       let fontSize = Math.round(height * 0.058);
-      ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`;
+      ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       while (ctx.measureText(cleanName).width > maxNameWidth && fontSize > 16) {
         fontSize -= 2;
-        ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`;
+        ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       }
 
       ctx.save();
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
       ctx.shadowBlur = 8;
       ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#FFFFFF";
@@ -138,11 +183,27 @@ export default function App() {
     reader.readAsDataURL(file);
   };
 
+  const handleReceiptChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => setReceiptPreview(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const handleRegisterSubmit = (e) => {
+    e.preventDefault();
+    setSubmitted(true);
+  };
+
   const handleDownload = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const link = document.createElement("a");
-    link.download = `HSE-Ticket-${(fullName.trim() || "guest").replace(/\s+/g, "-")}.png`;
+    link.download = `SAFETYVERSE-2026-Ticket-${(
+      fullName.trim() || "attendee"
+    ).replace(/\s+/g, "-")}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
   };
@@ -158,94 +219,323 @@ export default function App() {
   };
 
   return (
-    <div dir="rtl" className="min-h-screen bg-neutral-950 text-white">
-      <nav className="border-b border-white/10 bg-neutral-900/80 backdrop-blur">
+    <div
+      dir="ltr"
+      className="min-h-screen bg-[#09090b] text-white selection:bg-orange-500 selection:text-white"
+    >
+      {/* Top Navbar */}
+      <nav className="sticky top-0 z-30 border-b border-orange-500/20 bg-[#09090b]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <div className="flex items-center gap-2 text-lg font-bold">
-            <Ticket className="h-5 w-5 text-orange-500" />
-            <span>HSE Event | ESME Suez</span>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500 text-black">
+              <Ticket className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="text-base font-extrabold tracking-wide text-white">
+                SAFETYVERSE <span className="text-orange-500">2026</span>
+              </span>
+              <p className="text-xs text-neutral-400">
+                ESME Suez Student Chapter • HSE Event
+              </p>
+            </div>
           </div>
-          <span className="text-sm text-neutral-400"></span>
+
+          <a
+            href="#ticket-studio"
+            className="rounded-lg border border-orange-500/40 bg-orange-500/10 px-3.5 py-2 text-xs font-semibold text-orange-400 transition hover:bg-orange-500 hover:text-black"
+          >
+            Ticket & Registration
+          </a>
         </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
-        <div className="grid gap-8 lg:grid-cols-12">
-          {/* إدخال الاسم والصورة */}
-          <div className="space-y-5 rounded-2xl border border-white/10 bg-neutral-900 p-6 lg:col-span-4">
-            <h2 className="text-lg font-bold text-orange-400">بيانات التذكرة</h2>
+      {/* Hero Section */}
+      <header className="relative overflow-hidden border-b border-white/10 bg-gradient-to-b from-orange-500/10 via-[#09090b] to-[#09090b]">
+        <div className="mx-auto max-w-6xl px-4 py-12">
+          <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 text-xs font-semibold text-orange-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Faculty of Petroleum & Mining Engineering – Suez University</span>
+          </div>
+          <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-5xl">
+            Beyond Safety,{" "}
+            <span className="text-orange-500">Towards a Better Future!</span>
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-300 sm:text-base">
+            Select your package, complete your registration, customize your
+            event ticket with your name and photo, download it in PNG, and copy
+            your LinkedIn announcement post.
+          </p>
+        </div>
+      </header>
+
+      <main id="ticket-studio" className="mx-auto max-w-6xl space-y-8 px-4 py-10">
+        {/* Packages Selection */}
+        <section className="rounded-2xl border border-white/10 bg-[#111114] p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-white">
+                1. Choose Your Package
+              </h2>
+              <p className="text-xs text-neutral-400">
+                Free entry or upgrade with a meal and certificate.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {PACKAGES.map((pkg) => {
+              const active = pkg.id === selectedPkgId;
+              return (
+                <button
+                  key={pkg.id}
+                  type="button"
+                  onClick={() => setSelectedPkgId(pkg.id)}
+                  className={`flex flex-col justify-between rounded-xl border p-5 text-left transition ${
+                    active
+                      ? "border-orange-500 bg-orange-500/10 shadow-lg shadow-orange-500/10"
+                      : "border-white/10 bg-[#09090b] hover:border-orange-500/40"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-base font-bold text-white">
+                        {pkg.name}
+                      </span>
+                      <span
+                        className={`rounded-md px-2.5 py-1 text-xs font-extrabold ${
+                          active
+                            ? "bg-orange-500 text-black"
+                            : "bg-white/10 text-orange-400"
+                        }`}
+                      >
+                        {pkg.priceLabel}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-400">
+                      {pkg.description}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Registration Form + Live Ticket Preview */}
+        <section className="grid gap-8 lg:grid-cols-12">
+          {/* Registration & Ticket Inputs */}
+          <form
+            onSubmit={handleRegisterSubmit}
+            className="space-y-5 rounded-2xl border border-white/10 bg-[#111114] p-6 lg:col-span-5"
+          >
+            <h2 className="text-lg font-bold text-white">
+              2. Attendee & Ticket Details
+            </h2>
 
             <div>
-              <label className="mb-2 block text-sm text-neutral-300">الاسم</label>
+              <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
+                Full Name (Shown on Ticket) *
+              </label>
               <input
                 type="text"
+                required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="اكتب اسمك هنا"
-                className="w-full rounded-xl border border-white/15 bg-neutral-950 px-4 py-2.5 text-white outline-none focus:border-orange-500"
+                placeholder="Enter your full name"
+                className="w-full rounded-xl border border-white/15 bg-[#09090b] px-4 py-2.5 text-sm text-white placeholder-neutral-500 outline-none focus:border-orange-500"
               />
             </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full rounded-xl border border-white/15 bg-[#09090b] px-4 py-2.5 text-sm text-white placeholder-neutral-500 outline-none focus:border-orange-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
+                  Phone / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+20 1X XXX XXXX"
+                  className="w-full rounded-xl border border-white/15 bg-[#09090b] px-4 py-2.5 text-sm text-white placeholder-neutral-500 outline-none focus:border-orange-500"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="mb-2 block text-sm text-neutral-300">الصورة الشخصية</label>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-orange-500/50 bg-neutral-950 px-4 py-4 text-sm text-neutral-200 hover:border-orange-500">
+              <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
+                Your Photo (Shown on Ticket)
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-orange-500/50 bg-[#09090b] px-4 py-3.5 text-xs font-semibold text-neutral-200 transition hover:border-orange-500 hover:bg-orange-500/5">
                 <Upload className="h-4 w-4 text-orange-400" />
-                <span>{photoSrc ? "تغيير الصورة" : "اختر صورة"}</span>
-                <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                <span>{photoSrc ? "Change Photo" : "Upload Your Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
               </label>
             </div>
 
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 font-semibold text-white transition hover:bg-orange-600"
-            >
-              <Download className="h-4 w-4" />
-              <span>تحميل التذكرة PNG</span>
-            </button>
-          </div>
+            {/* Payment Transfer & Receipt */}
+            <div className="space-y-3 rounded-xl border border-orange-500/30 bg-[#09090b] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-orange-400">
+                  Payment & Receipt
+                </span>
+                <span className="text-xs font-bold text-white">
+                  Selected: {selectedPackage.priceLabel}
+                </span>
+              </div>
 
-          {/* معاينة التذكرة */}
-          <div className="rounded-2xl border border-white/10 bg-neutral-900 p-6 lg:col-span-8">
-            <h2 className="mb-4 text-lg font-bold text-orange-400">معاينة التذكرة</h2>
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-neutral-950">
-              <canvas ref={canvasRef} className="block h-auto w-full" />
+              <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#111114] px-3 py-2.5 text-sm">
+                <Phone className="h-4 w-4 shrink-0 text-orange-500" />
+                <span className="text-neutral-300">Transfer Number:</span>
+                <span className="font-mono font-bold text-orange-400">
+                  {PAYMENT_NUMBER}
+                </span>
+              </div>
+
+              <p className="text-xs leading-relaxed text-neutral-400">
+                {isPaidPackage
+                  ? `Please transfer ${selectedPackage.priceLabel} to ${PAYMENT_NUMBER} and attach the transfer receipt below.`
+                  : "Free package selected. If you add an optional transfer, you can still attach the receipt below."}
+              </p>
+
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#111114] px-4 py-3 text-xs font-semibold text-neutral-200 transition hover:border-orange-500">
+                <FileCheck2 className="h-4 w-4 text-orange-400" />
+                <span className="truncate">
+                  {receiptFileName
+                    ? `Receipt: ${receiptFileName}`
+                    : "Upload Transfer Receipt"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleReceiptChange}
+                  className="hidden"
+                />
+              </label>
+
+              {receiptPreview && (
+                <div className="overflow-hidden rounded-lg border border-white/10 bg-[#111114] p-2">
+                  <img
+                    src={receiptPreview}
+                    alt="Transfer Receipt Preview"
+                    className="max-h-32 w-full rounded object-contain"
+                  />
+                </div>
+              )}
             </div>
-          </div>
-        </div>
 
-        {/* نص منشور LinkedIn */}
-        <div className="rounded-2xl border border-white/10 bg-neutral-900 p-6">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+              <button
+                type="submit"
+                className="flex-1 rounded-xl border border-orange-500 bg-orange-500/15 px-4 py-3 text-sm font-bold text-orange-300 transition hover:bg-orange-500 hover:text-black"
+              >
+                Confirm Registration
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-orange-400"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download Ticket</span>
+              </button>
+            </div>
+
+            {submitted && (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                Registration details confirmed for{" "}
+                <strong className="text-white">
+                  {fullName.trim() || "Attendee"}
+                </strong>{" "}
+                ({selectedPackage.name} — {selectedPackage.priceLabel}).
+                {receiptFileName && ` Receipt attached: ${receiptFileName}.`}
+              </div>
+            )}
+          </form>
+
+          {/* Live Ticket Preview */}
+          <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#111114] p-6 lg:col-span-7">
+            <div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-white">
+                  3. Live Ticket Preview
+                </h2>
+                <span className="rounded-md bg-white/5 px-2.5 py-1 text-xs font-semibold text-orange-400">
+                  {selectedPackage.name} ({selectedPackage.priceLabel})
+                </span>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-orange-500/25 bg-[#09090b]">
+                <canvas ref={canvasRef} className="block h-auto w-full" />
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-neutral-400">
+              Your name and photo are placed directly onto the event ticket
+              design without altering the artwork.
+            </p>
+          </div>
+        </section>
+
+        {/* LinkedIn Caption Section */}
+        <section className="rounded-2xl border border-white/10 bg-[#111114] p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-orange-400">نص منشور LinkedIn</h2>
-            <div className="flex items-center gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-white">
+                4. LinkedIn Post Caption
+              </h2>
+              <p className="text-xs text-neutral-400">
+                Copy the post below and share it with your downloaded ticket on
+                LinkedIn.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleCopyPost}
-                className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/15"
+                className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-black transition hover:bg-orange-400"
               >
-                {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                <span>{copied ? "تم النسخ" : "نسخ النص"}</span>
+                {copied ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                <span>{copied ? "Copied!" : "Copy Caption"}</span>
               </button>
+
               <a
                 href="https://www.linkedin.com/feed/"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 rounded-xl bg-orange-500/20 px-4 py-2 text-sm font-medium text-orange-300 hover:bg-orange-500/30"
+                className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#09090b] px-4 py-2.5 text-xs font-semibold text-white transition hover:border-orange-500 hover:text-orange-400"
               >
-                <span>فتح LinkedIn</span>
+                <span>Open LinkedIn</span>
                 <ExternalLink className="h-4 w-4" />
               </a>
             </div>
           </div>
 
-          <pre
-            dir="ltr"
-            className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-neutral-950 p-4 text-left text-sm leading-relaxed text-neutral-200"
-          >
+          <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#09090b] p-4 font-sans text-sm leading-relaxed text-neutral-200">
             {LINKEDIN_POST}
           </pre>
-        </div>
+        </section>
       </main>
     </div>
   );
