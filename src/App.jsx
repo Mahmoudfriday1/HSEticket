@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 const EVENT_URL = "https://esme-seven.vercel.app/";
-const PAYMENT_NUMBER = "+20 10 90483172";
+const PAYMENT_NUMBER = "01090483172";
 const TEMPLATE_SRC = "/ticket.jpeg";
 
 const LINKEDIN_POST = `Beyond Safety, Towards a Better Future!
@@ -81,7 +81,8 @@ export default function App() {
   const [photoSrc, setPhotoSrc] = useState("");
   const [templateImg, setTemplateImg] = useState(null);
   const [userImg, setUserImg] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedPost, setCopiedPost] = useState(false);
+  const [copiedNumber, setCopiedNumber] = useState(false);
 
   const selectedPackage =
     PACKAGES.find((pkg) => pkg.id === selectedPkgId) || PACKAGES[0];
@@ -115,12 +116,12 @@ export default function App() {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Original ticket template unchanged
+    // 1. Draw the new ticket template without altering its design
     ctx.drawImage(templateImg, 0, 0, width, height);
 
     // 2. User photo inside the rounded box on the right
-    const boxX = width * 0.685;
-    const boxY = height * 0.255;
+    const boxX = width * 0.675;
+    const boxY = height * 0.257;
     const boxW = width * (0.882 - 0.685);
     const boxH = height * (0.698 - 0.255);
     const radius = width * 0.019;
@@ -149,28 +150,28 @@ export default function App() {
       ctx.restore();
     }
 
-    // 3. User name only below HSE | EVENT and above the location
+    // 3. User name centered directly underneath the photo box
     const cleanName = fullName.trim();
     if (cleanName) {
-      const nameX = width * 0.045;
-      const nameY = height * 0.66;
-      const maxNameWidth = width * 0.56;
+      const nameCenterX = boxX + boxW / 2;
+      const nameY = height * 0.765;
+      const maxNameWidth = boxW * 1.25;
 
-      let fontSize = Math.round(height * 0.058);
-      ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-      while (ctx.measureText(cleanName).width > maxNameWidth && fontSize > 16) {
+      let fontSize = Math.round(height * 0.044);
+      ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      while (ctx.measureText(cleanName).width > maxNameWidth && fontSize > 14) {
         fontSize -= 2;
-        ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+        ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       }
 
       ctx.save();
-      ctx.textAlign = "left";
+      ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+      ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillText(cleanName, nameX, nameY);
+      ctx.fillText(cleanName, nameCenterX, nameY);
       ctx.restore();
     }
   }, [templateImg, userImg, fullName]);
@@ -208,13 +209,23 @@ export default function App() {
     link.click();
   };
 
+  const handleCopyNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(PAYMENT_NUMBER);
+      setCopiedNumber(true);
+      setTimeout(() => setCopiedNumber(false), 2000);
+    } catch {
+      setCopiedNumber(false);
+    }
+  };
+
   const handleCopyPost = async () => {
     try {
       await navigator.clipboard.writeText(LINKEDIN_POST);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedPost(true);
+      setTimeout(() => setCopiedPost(false), 2000);
     } catch {
-      setCopied(false);
+      setCopiedPost(false);
     }
   };
 
@@ -261,9 +272,9 @@ export default function App() {
             <span className="text-orange-500">Towards a Better Future!</span>
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-300 sm:text-base">
-            Complete your registration, check Vodafone Cash transfer details,
-            select your package, generate your ticket with your name and photo,
-            and copy your LinkedIn post.
+            Complete your registration, copy the Vodafone Cash number to
+            transfer, select your package, generate your ticket with your name
+            under your photo, and copy your LinkedIn post.
           </p>
         </div>
       </header>
@@ -283,7 +294,7 @@ export default function App() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
-                  Full Name (Shown on Ticket) *
+                  Full Name (Shown under your photo) *
                 </label>
                 <input
                   type="text"
@@ -316,7 +327,7 @@ export default function App() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+20 1X XXX XXXX"
+                    placeholder="01XXXXXXXXX"
                     className="w-full rounded-xl border border-white/15 bg-[#09090b] px-4 py-2.5 text-sm text-white placeholder-neutral-500 outline-none focus:border-orange-500"
                   />
                 </div>
@@ -350,18 +361,35 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#111114] px-3 py-2.5 text-sm">
-                <Phone className="h-4 w-4 shrink-0 text-orange-500" />
-                <span className="text-neutral-300">Vodafone Cash:</span>
-                <span className="font-mono font-bold text-orange-400">
-                  {PAYMENT_NUMBER}
-                </span>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-orange-500/30 bg-[#111114] px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                  <Phone className="h-4 w-4 shrink-0 text-orange-500" />
+                  <span className="truncate text-neutral-300">
+                    Vodafone Cash:{" "}
+                    <strong className="select-all font-mono text-orange-400">
+                      {PAYMENT_NUMBER}
+                    </strong>
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyNumber}
+                  className="flex shrink-0 items-center gap-1.5 rounded-md bg-orange-500 px-2.5 py-1.5 text-xs font-bold text-black transition hover:bg-orange-400"
+                >
+                  {copiedNumber ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedNumber ? "Copied" : "Copy"}</span>
+                </button>
               </div>
 
               <p className="text-xs leading-relaxed text-neutral-400">
                 {isPaidPackage
-                  ? `Transfer ${selectedPackage.priceLabel} via Vodafone Cash to ${PAYMENT_NUMBER} and attach the transfer receipt below.`
-                  : "Free attendance requires no payment. If you choose a paid package below, transfer via Vodafone Cash to the number above and attach your receipt."}
+                  ? `Copy the number above, transfer ${selectedPackage.priceLabel} via Vodafone Cash, and upload the receipt below.`
+                  : "Free attendance requires no transfer. If you select a paid package below, copy the number above to transfer and attach your receipt."}
               </p>
 
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#111114] px-4 py-3 text-xs font-semibold text-neutral-200 transition hover:border-orange-500">
@@ -409,7 +437,7 @@ export default function App() {
 
             {submitted && (
               <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-                Registration details confirmed for{" "}
+                Registration confirmed for{" "}
                 <strong className="text-white">
                   {fullName.trim() || "Attendee"}
                 </strong>{" "}
@@ -437,13 +465,13 @@ export default function App() {
             </div>
 
             <p className="mt-4 text-xs text-neutral-400">
-              Your name and photo are placed directly onto the event ticket
-              design without altering the artwork.
+              Your photo appears inside the frame and your name appears centered
+              right below your photo.
             </p>
           </div>
         </section>
 
-        {/* 3. Packages Section (Last step in the flow) */}
+        {/* 3. Packages Section */}
         <section className="rounded-2xl border border-white/10 bg-[#111114] p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -515,12 +543,12 @@ export default function App() {
                 onClick={handleCopyPost}
                 className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-black transition hover:bg-orange-400"
               >
-                {copied ? (
+                {copiedPost ? (
                   <Check className="h-4 w-4" />
                 ) : (
                   <Copy className="h-4 w-4" />
                 )}
-                <span>{copied ? "Copied!" : "Copy Caption"}</span>
+                <span>{copiedPost ? "Copied!" : "Copy Caption"}</span>
               </button>
 
               <a
