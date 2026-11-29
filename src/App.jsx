@@ -9,11 +9,15 @@ import {
   Phone,
   FileCheck2,
   Sparkles,
+  Send,
 } from "lucide-react";
 
 const EVENT_URL = "https://esme-seven.vercel.app/";
-const PAYMENT_NUMBER = "01090483172";
+const PAYMENT_NUMBER = "01155902416";
 const TEMPLATE_SRC = "/ticket.jpeg";
+
+// ضع هنا رابط Google Apps Script Web App الخاص بجوجل شيت بعد نشره كـ Web App
+const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxrOhf4dPG_ve3Yyv2O20lDNGecfXANnIkdQK7HaMpBudsu-aHmCLU7rInkaVUizKGZ/exec";
 
 const LINKEDIN_POST = `Beyond Safety, Towards a Better Future!
 
@@ -34,25 +38,33 @@ See you there!
 
 const PACKAGES = [
   {
-    id: "free",
-    name: "Free Attendance",
+    id: "package-a",
+    code: "Package A",
     price: 0,
-    priceLabel: "Free",
-    description: "Event access for all attendees.",
+    priceLabel: "FREE",
+    title: "Package A (FREE) Event Attendance",
   },
   {
-    id: "meal",
-    name: "Attendance + Meal",
-    price: 65,
-    priceLabel: "65 EGP",
-    description: "Event access plus a meal during the event.",
+    id: "package-b",
+    code: "Package B",
+    price: 60,
+    priceLabel: "60 EGP",
+    title: "Package B (60 EGP) Event Attendance + Meal",
   },
   {
-    id: "meal-cert",
-    name: "Attendance + Meal + Certificate",
-    price: 75,
-    priceLabel: "75 EGP",
-    description: "Event access, meal, and an attendance certificate.",
+    id: "package-c",
+    code: "Package C",
+    price: 70,
+    priceLabel: "70 EGP",
+    title: "Package C (70 EGP) Event Attendance + Meal + Certificate of Attendance",
+  },
+  {
+    id: "package-d",
+    code: "Package D",
+    price: 80,
+    priceLabel: "80 EGP",
+    title:
+      "Package D (80 EGP) Event Attendance + Meal + Certificate of Attendance + ESME Note",
   },
 ];
 
@@ -73,10 +85,13 @@ export default function App() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedPkgId, setSelectedPkgId] = useState("free");
+  const [selectedPkgId, setSelectedPkgId] = useState("package-a");
   const [receiptFileName, setReceiptFileName] = useState("");
   const [receiptPreview, setReceiptPreview] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusError, setStatusError] = useState(false);
 
   const [photoSrc, setPhotoSrc] = useState("");
   const [templateImg, setTemplateImg] = useState(null);
@@ -116,12 +131,12 @@ export default function App() {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Draw the new ticket template without altering its design
+    // 1. Original ticket template unchanged
     ctx.drawImage(templateImg, 0, 0, width, height);
 
     // 2. User photo inside the rounded box on the right
-    const boxX = width * 0.675;
-    const boxY = height * 0.257;
+    const boxX = width * 0.685;
+    const boxY = height * 0.255;
     const boxW = width * (0.882 - 0.685);
     const boxH = height * (0.698 - 0.255);
     const radius = width * 0.019;
@@ -150,28 +165,28 @@ export default function App() {
       ctx.restore();
     }
 
-    // 3. User name centered directly underneath the photo box
+    // 3. User name right above the white horizontal line above SAFTEYVERSE
     const cleanName = fullName.trim();
     if (cleanName) {
-      const nameCenterX = boxX + boxW / 2;
-      const nameY = height * 0.765;
-      const maxNameWidth = boxW * 1.25;
+      const nameX = width * 0.045;
+      const nameY = height * 0.452;
+      const maxNameWidth = width * 0.56;
 
-      let fontSize = Math.round(height * 0.044);
+      let fontSize = Math.round(height * 0.05);
       ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-      while (ctx.measureText(cleanName).width > maxNameWidth && fontSize > 14) {
+      while (ctx.measureText(cleanName).width > maxNameWidth && fontSize > 16) {
         fontSize -= 2;
         ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       }
 
       ctx.save();
-      ctx.textAlign = "center";
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillText(cleanName, nameCenterX, nameY);
+      ctx.fillText(cleanName, nameX, nameY);
       ctx.restore();
     }
   }, [templateImg, userImg, fullName]);
@@ -193,9 +208,56 @@ export default function App() {
     reader.readAsDataURL(file);
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setStatusMessage("");
+    setStatusError(false);
+
+    const payload = {
+      timestamp: new Date().toISOString(),
+      fullName: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      packageId: selectedPackage.id,
+      packageTitle: selectedPackage.title,
+      price: selectedPackage.price,
+      paymentMethod: "Vodafone Cash",
+      paymentNumber: PAYMENT_NUMBER,
+      receiptFileName: receiptFileName || "",
+      receiptDataUrl: receiptPreview || "",
+    };
+
+    try {
+      if (GOOGLE_SHEET_WEBHOOK_URL.trim()) {
+        await fetch(GOOGLE_SHEET_WEBHOOK_URL.trim(), {
+          method: "POST",
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8",
+          },
+          body: JSON.stringify(payload),
+        });
+        setStatusMessage(
+          `Registration submitted to Google Sheet for ${
+            payload.fullName || "Attendee"
+          } (${selectedPackage.title}).`
+        );
+      } else {
+        setStatusMessage(
+          `Registration ready for ${payload.fullName || "Attendee"} (${
+            selectedPackage.title
+          }). Add your Google Apps Script URL to save rows directly to Google Sheets.`
+        );
+      }
+    } catch {
+      setStatusError(true);
+      setStatusMessage(
+        "Could not send to Google Sheet right now. Please check your webhook URL and try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDownload = () => {
@@ -273,8 +335,8 @@ export default function App() {
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-300 sm:text-base">
             Complete your registration, copy the Vodafone Cash number to
-            transfer, select your package, generate your ticket with your name
-            under your photo, and copy your LinkedIn post.
+            transfer, pick your ticket package, download your ticket, and copy
+            your LinkedIn post.
           </p>
         </div>
       </header>
@@ -294,7 +356,7 @@ export default function App() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-neutral-300">
-                  Full Name (Shown under your photo) *
+                  Full Name (Shown above the white line) *
                 </label>
                 <input
                   type="text"
@@ -354,13 +416,14 @@ export default function App() {
             <div className="space-y-3 rounded-xl border border-orange-500/30 bg-[#09090b] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-orange-400">
-                  2. Vodafone Cash Transfer
+                  2. Payment Details (Vodafone Cash)
                 </span>
                 <span className="text-xs font-bold text-white">
                   {selectedPackage.priceLabel}
                 </span>
               </div>
 
+              {/* Single-line copyable Vodafone Cash number */}
               <div className="flex items-center justify-between gap-2 rounded-lg border border-orange-500/30 bg-[#111114] px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
                   <Phone className="h-4 w-4 shrink-0 text-orange-500" />
@@ -388,8 +451,8 @@ export default function App() {
 
               <p className="text-xs leading-relaxed text-neutral-400">
                 {isPaidPackage
-                  ? `Copy the number above, transfer ${selectedPackage.priceLabel} via Vodafone Cash, and upload the receipt below.`
-                  : "Free attendance requires no transfer. If you select a paid package below, copy the number above to transfer and attach your receipt."}
+                  ? `Transfer ${selectedPackage.priceLabel} via Vodafone Cash to ${PAYMENT_NUMBER} and send the payment receipt via WhatsApp to the same number (or attach it below).`
+                  : "Package A is FREE. If you pick a paid package below, transfer via Vodafone Cash to 01155902416 and send the payment receipt via WhatsApp to that number."}
               </p>
 
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#111114] px-4 py-3 text-xs font-semibold text-neutral-200 transition hover:border-orange-500">
@@ -397,7 +460,7 @@ export default function App() {
                 <span className="truncate">
                   {receiptFileName
                     ? `Receipt: ${receiptFileName}`
-                    : "Upload Vodafone Cash Receipt"}
+                    : "Attach Payment Receipt (Optional)"}
                 </span>
                 <input
                   type="file"
@@ -411,7 +474,7 @@ export default function App() {
                 <div className="overflow-hidden rounded-lg border border-white/10 bg-[#111114] p-2">
                   <img
                     src={receiptPreview}
-                    alt="Vodafone Cash Receipt Preview"
+                    alt="Payment Receipt Preview"
                     className="max-h-32 w-full rounded object-contain"
                   />
                 </div>
@@ -421,10 +484,15 @@ export default function App() {
             <div className="flex flex-col gap-3 pt-1 sm:flex-row">
               <button
                 type="submit"
-                className="flex-1 rounded-xl border border-orange-500 bg-orange-500/15 px-4 py-3 text-sm font-bold text-orange-300 transition hover:bg-orange-500 hover:text-black"
+                disabled={submitting}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-orange-500 bg-orange-500/15 px-4 py-3 text-sm font-bold text-orange-300 transition hover:bg-orange-500 hover:text-black disabled:opacity-60"
               >
-                Confirm Registration
+                <Send className="h-4 w-4" />
+                <span>
+                  {submitting ? "Submitting..." : "Submit Registration"}
+                </span>
               </button>
+
               <button
                 type="button"
                 onClick={handleDownload}
@@ -435,14 +503,15 @@ export default function App() {
               </button>
             </div>
 
-            {submitted && (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-                Registration confirmed for{" "}
-                <strong className="text-white">
-                  {fullName.trim() || "Attendee"}
-                </strong>{" "}
-                ({selectedPackage.name} — {selectedPackage.priceLabel}).
-                {receiptFileName && ` Receipt attached: ${receiptFileName}.`}
+            {statusMessage && (
+              <div
+                className={`rounded-xl border p-3 text-xs ${
+                  statusError
+                    ? "border-red-500/40 bg-red-500/10 text-red-300"
+                    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                }`}
+              >
+                {statusMessage}
               </div>
             )}
           </form>
@@ -455,7 +524,7 @@ export default function App() {
                   Live Ticket Preview
                 </h2>
                 <span className="rounded-md bg-white/5 px-2.5 py-1 text-xs font-semibold text-orange-400">
-                  {selectedPackage.name} ({selectedPackage.priceLabel})
+                  {selectedPackage.code} ({selectedPackage.priceLabel})
                 </span>
               </div>
 
@@ -465,27 +534,24 @@ export default function App() {
             </div>
 
             <p className="mt-4 text-xs text-neutral-400">
-              Your photo appears inside the frame and your name appears centered
-              right below your photo.
+              Your photo is placed inside the frame on the right and your name
+              appears right above the white horizontal line.
             </p>
           </div>
         </section>
 
-        {/* 3. Packages Section */}
+        {/* 3. Ticket Packages Section */}
         <section className="rounded-2xl border border-white/10 bg-[#111114] p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                3. Choose Your Package
-              </h2>
-              <p className="text-xs text-neutral-400">
-                Select Free Attendance, Attendance + Meal (65 EGP), or
-                Attendance + Meal + Certificate (75 EGP).
-              </p>
-            </div>
+          <div className="mb-5">
+            <h2 className="text-lg font-bold text-white">
+              3. Ticket Packages *
+            </h2>
+            <p className="text-xs text-neutral-400">
+              Choose the package that fits you best.
+            </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {PACKAGES.map((pkg) => {
               const active = pkg.id === selectedPkgId;
               return (
@@ -493,31 +559,26 @@ export default function App() {
                   key={pkg.id}
                   type="button"
                   onClick={() => setSelectedPkgId(pkg.id)}
-                  className={`flex flex-col justify-between rounded-xl border p-5 text-left transition ${
+                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                     active
                       ? "border-orange-500 bg-orange-500/10 shadow-lg shadow-orange-500/10"
                       : "border-white/10 bg-[#09090b] hover:border-orange-500/40"
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-base font-bold text-white">
-                        {pkg.name}
-                      </span>
-                      <span
-                        className={`rounded-md px-2.5 py-1 text-xs font-extrabold ${
-                          active
-                            ? "bg-orange-500 text-black"
-                            : "bg-white/10 text-orange-400"
-                        }`}
-                      >
-                        {pkg.priceLabel}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-                      {pkg.description}
-                    </p>
-                  </div>
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                      active
+                        ? "border-orange-500 bg-orange-500"
+                        : "border-neutral-500"
+                    }`}
+                  >
+                    {active && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-black" />
+                    )}
+                  </span>
+                  <span className="text-sm font-semibold leading-snug text-white">
+                    {pkg.title}
+                  </span>
                 </button>
               );
             })}
